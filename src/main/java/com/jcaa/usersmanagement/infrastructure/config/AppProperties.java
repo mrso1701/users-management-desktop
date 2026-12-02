@@ -7,24 +7,23 @@ import java.util.Objects;
 import java.util.Properties;
 
 public final class AppProperties {
-
   private static final String PROPERTIES_FILE = "application.properties";
 
   private final Properties properties;
-  private final boolean allowEnvOverride;
+  private final boolean allowEnvOverrides;
 
   public AppProperties() {
     this(AppProperties.class.getClassLoader().getResourceAsStream(PROPERTIES_FILE), true);
   }
 
-  // Package-private: test entry point (reads strictly from the injected stream)
+  // Package-private — test entry point: lee exclusivamente el stream inyectado
   AppProperties(final InputStream stream) {
     this(stream, false);
   }
 
-  private AppProperties(final InputStream stream, final boolean allowEnvOverride) {
+  private AppProperties(final InputStream stream, final boolean allowEnvOverrides) {
     this.properties = doLoad(stream);
-    this.allowEnvOverride = allowEnvOverride;
+    this.allowEnvOverrides = allowEnvOverrides;
   }
 
   private static Properties doLoad(final InputStream stream) {
@@ -39,13 +38,19 @@ public final class AppProperties {
   }
 
   public String get(final String key) {
-    if (allowEnvOverride) {
-      final String envKey = key.toUpperCase(Locale.ROOT).replace('.', '_');
+    if (allowEnvOverrides) {
+      final String sysProp = System.getProperty(key);
+      if (sysProp != null && !sysProp.isBlank()) {
+        return sysProp.trim();
+      }
+
+      final String envKey = key.replace('.', '_').toUpperCase(Locale.ROOT);
       final String envValue = System.getenv(envKey);
       if (envValue != null && !envValue.isBlank()) {
-        return envValue;
+        return envValue.trim();
       }
     }
+
     final String value = properties.getProperty(key);
     Objects.requireNonNull(value, "Property not found in " + PROPERTIES_FILE + ": " + key);
     return value;
