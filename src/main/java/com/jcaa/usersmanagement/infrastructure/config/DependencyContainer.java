@@ -13,6 +13,7 @@ import com.jcaa.usersmanagement.application.port.in.GetVehiculoByVinUseCase;
 import com.jcaa.usersmanagement.application.port.in.LoginUseCase;
 import com.jcaa.usersmanagement.application.port.in.UpdateUserUseCase;
 import com.jcaa.usersmanagement.application.port.in.UpdateVehiculoUseCase;
+import com.jcaa.usersmanagement.application.service.ConcesionarioQueryService;
 import com.jcaa.usersmanagement.application.service.CreateUserService;
 import com.jcaa.usersmanagement.application.service.CreateVehiculoService;
 import com.jcaa.usersmanagement.application.service.DeleteUserService;
@@ -28,8 +29,10 @@ import com.jcaa.usersmanagement.infrastructure.adapter.email.JavaMailEmailSender
 import com.jcaa.usersmanagement.infrastructure.adapter.email.SmtpConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConnectionFactory;
+import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.ConcesionarioQueryRepositoryMySQL;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.PostgresVehiculoRepositoryAdapter;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.UserRepositoryMySQL;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ConcesionarioQueryController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.VehiculoController;
 
@@ -48,69 +51,85 @@ public final class DependencyContainer {
     private static final String SMTP_PASSWORD = "smtp.password";
     private static final String SMTP_FROM = "smtp.from.address";
     private static final String SMTP_FROM_NAME = "smtp.from.name";
-    private final VehiculoController vehiculoController;
 
+    private final VehiculoController vehiculoController;
     private final UserController userController;
+    private final ConcesionarioQueryController concesionarioQueryController;
 
     public DependencyContainer() {
         final AppProperties properties = new AppProperties();
         final DatabaseConfig databaseConfig = buildDatabaseConfig(properties);
 
-        
-
-
         final Connection connection = DatabaseConnectionFactory.createConnection(databaseConfig);
         final UserRepositoryMySQL userRepository = new UserRepositoryMySQL(connection);
 
-        final PostgresVehiculoRepositoryAdapter vehiculoRepository = 
-        new PostgresVehiculoRepositoryAdapter(connection);
-        
-        final JavaMailEmailSenderAdapter emailSender = new JavaMailEmailSenderAdapter(buildSmtpConfig(properties));
+        final PostgresVehiculoRepositoryAdapter vehiculoRepository =
+                new PostgresVehiculoRepositoryAdapter(connection);
+
+        final ConcesionarioQueryRepositoryMySQL queryRepository =
+                new ConcesionarioQueryRepositoryMySQL(databaseConfig);
+        final ConcesionarioQueryService queryService =
+                new ConcesionarioQueryService(queryRepository);
+        this.concesionarioQueryController = new ConcesionarioQueryController(queryService);
+
+        final JavaMailEmailSenderAdapter emailSender =
+                new JavaMailEmailSenderAdapter(buildSmtpConfig(properties));
         final EmailNotificationService emailNotification = new EmailNotificationService(emailSender);
 
-        final CreateVehiculoUseCase createVehiculoUseCase = new CreateVehiculoService(vehiculoRepository, vehiculoRepository);
-        final GetVehiculoByVinUseCase getVehiculoByVinUseCase = new GetVehiculoService(vehiculoRepository, vehiculoRepository);
-        final GetAllVehiculosUseCase getAllVehiculosUseCase = new GetVehiculoService(vehiculoRepository, vehiculoRepository);
-        final UpdateVehiculoUseCase updateVehiculoUseCase = new UpdateVehiculoService(vehiculoRepository, vehiculoRepository);
-        final DeleteVehiculoUseCase deleteVehiculoUseCase = new DeleteVehiculoService(vehiculoRepository);
+        final CreateVehiculoUseCase createVehiculoUseCase =
+                new CreateVehiculoService(vehiculoRepository, vehiculoRepository);
+        final GetVehiculoByVinUseCase getVehiculoByVinUseCase =
+                new GetVehiculoService(vehiculoRepository, vehiculoRepository);
+        final GetAllVehiculosUseCase getAllVehiculosUseCase =
+                new GetVehiculoService(vehiculoRepository, vehiculoRepository);
+        final UpdateVehiculoUseCase updateVehiculoUseCase =
+                new UpdateVehiculoService(vehiculoRepository, vehiculoRepository);
+        final DeleteVehiculoUseCase deleteVehiculoUseCase =
+                new DeleteVehiculoService(vehiculoRepository);
 
-        this.vehiculoController = new VehiculoController(
-                createVehiculoUseCase,
-                getVehiculoByVinUseCase,
-                getAllVehiculosUseCase,
-                updateVehiculoUseCase,
-                deleteVehiculoUseCase
-        );
+        this.vehiculoController =
+                new VehiculoController(
+                        createVehiculoUseCase,
+                        getVehiculoByVinUseCase,
+                        getAllVehiculosUseCase,
+                        updateVehiculoUseCase,
+                        deleteVehiculoUseCase);
 
-        // Construir Validator para las validaciones en la capa de aplicación
         final Validator validator = ValidatorProvider.buildValidator();
 
-        final CreateUserUseCase createUserUseCase = new CreateUserService(userRepository, userRepository,
-                emailNotification, validator);
-        final UpdateUserUseCase updateUserUseCase = new UpdateUserService(userRepository, userRepository,
-                userRepository, emailNotification, validator);
-        final DeleteUserUseCase deleteUserUseCase = new DeleteUserService(userRepository, userRepository, validator);
-        final GetUserByIdUseCase getUserByIdUseCase = new GetUserByIdService(userRepository, validator);
+        final CreateUserUseCase createUserUseCase =
+                new CreateUserService(
+                        userRepository, userRepository, emailNotification, validator);
+        final UpdateUserUseCase updateUserUseCase =
+                new UpdateUserService(
+                        userRepository, userRepository, userRepository, emailNotification, validator);
+        final DeleteUserUseCase deleteUserUseCase =
+                new DeleteUserService(userRepository, userRepository, validator);
+        final GetUserByIdUseCase getUserByIdUseCase =
+                new GetUserByIdService(userRepository, validator);
         final GetAllUsersUseCase getAllUsersUseCase = new GetAllUsersService(userRepository);
         final LoginUseCase loginUseCase = new LoginService(userRepository, validator);
 
-        this.userController = new UserController(
-                createUserUseCase,
-                updateUserUseCase,
-                deleteUserUseCase,
-                getUserByIdUseCase,
-                getAllUsersUseCase,
-                loginUseCase);
-
+        this.userController =
+                new UserController(
+                        createUserUseCase,
+                        updateUserUseCase,
+                        deleteUserUseCase,
+                        getUserByIdUseCase,
+                        getAllUsersUseCase,
+                        loginUseCase);
     }
 
     public VehiculoController vehiculoController() {
         return vehiculoController;
     }
 
-
     public UserController userController() {
         return userController;
+    }
+
+    public ConcesionarioQueryController concesionarioQueryController() {
+        return concesionarioQueryController;
     }
 
     private static DatabaseConfig buildDatabaseConfig(final AppProperties properties) {

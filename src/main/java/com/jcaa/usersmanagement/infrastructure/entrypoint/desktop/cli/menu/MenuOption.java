@@ -15,6 +15,7 @@ public enum MenuOption {
   DELETE_USER(5, "Delete user"),
   LOGIN(6, "Login"),
   VEHICULOS(7, "Vehiculo Management"),
+  REPORTES_CEA29(8, "CEA 29 SQL Reports"),
   EXIT(0, "Exit");
 
   private final int number;
@@ -29,4 +30,3 @@ public enum MenuOption {
     return Optional.empty();
   }
 }
-
