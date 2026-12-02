@@ -7,6 +7,7 @@ import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.Li
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.LoginHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.OperationHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.UpdateUserHandler;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ConcesionarioQueryController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.ConsoleIO;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.UserResponsePrinter;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.menu.MenuOption;
@@ -20,8 +21,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public final class UserManagementCli {
 
-  private static final String BANNER =
-      """
+  private static final String BANNER = """
       ==========================================
            Users Management System
       ==========================================""";
@@ -30,6 +30,7 @@ public final class UserManagementCli {
 
   private final UserController userController;
   private final VehiculoController vehiculoController;
+  private final ConcesionarioQueryController queryController;
   private final ConsoleIO console;
 
   public void start() {
@@ -71,13 +72,14 @@ public final class UserManagementCli {
 
   private Map<MenuOption, OperationHandler> buildHandlers(final UserResponsePrinter printer) {
     return Map.of(
-        MenuOption.LIST_USERS,  new ListUsersHandler(userController, printer),
-        MenuOption.FIND_USER,   new FindUserByIdHandler(userController, console, printer),
+        MenuOption.LIST_USERS, new ListUsersHandler(userController, printer),
+        MenuOption.FIND_USER, new FindUserByIdHandler(userController, console, printer),
         MenuOption.CREATE_USER, new CreateUserHandler(userController, console, printer),
         MenuOption.UPDATE_USER, new UpdateUserHandler(userController, console, printer),
         MenuOption.DELETE_USER, new DeleteUserHandler(userController, console),
-        MenuOption.LOGIN,       new LoginHandler(userController, console, printer),
-        MenuOption.VEHICULOS, () -> new VehiculoManagementCli(vehiculoController, console).start());
+        MenuOption.LOGIN, new LoginHandler(userController, console, printer),
+        MenuOption.VEHICULOS, () -> new VehiculoManagementCli(vehiculoController, console).start(),
+        MenuOption.REPORTES_CEA29, () -> new ConcesionarioReportesCli(queryController, console).start());
   }
 
   private void printMenu() {
