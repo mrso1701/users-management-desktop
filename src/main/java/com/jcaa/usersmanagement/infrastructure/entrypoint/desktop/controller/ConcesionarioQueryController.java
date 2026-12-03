@@ -10,12 +10,18 @@ import com.jcaa.usersmanagement.application.port.out.ConcesionarioQueryRepositor
 import com.jcaa.usersmanagement.application.port.out.ConcesionarioQueryRepositoryPort.VehiculoDisponibleInfo;
 import com.jcaa.usersmanagement.application.port.out.ConcesionarioQueryRepositoryPort.VentaConcesionarioInfo;
 import com.jcaa.usersmanagement.application.service.ConcesionarioQueryService;
+import com.jcaa.usersmanagement.application.service.ReportExportAndNotifyService;
+import com.jcaa.usersmanagement.application.service.ReportExportAndNotifyService.ExportExecutionResult;
 
 public final class ConcesionarioQueryController {
-    private final ConcesionarioQueryService queryService;
+  private final ConcesionarioQueryService queryService;
+  private final ReportExportAndNotifyService exportService;
 
-  public ConcesionarioQueryController(final ConcesionarioQueryService queryService) {
+  public ConcesionarioQueryController(
+      final ConcesionarioQueryService queryService,
+      final ReportExportAndNotifyService exportService) {
     this.queryService = Objects.requireNonNull(queryService, "queryService must not be null");
+    this.exportService = Objects.requireNonNull(exportService, "exportService must not be null");
   }
 
   public List<VehiculoDisponibleInfo> consultarVehiculosDisponiblesPorMarca(final String marca) {
@@ -39,5 +45,15 @@ public final class ConcesionarioQueryController {
 
   public List<ServicioOficialInfo> consultarServiciosOficiales(final String idConcesionario) {
     return queryService.consultarServiciosOficiales(idConcesionario);
+  }
+
+  public ExportExecutionResult exportarYNotificar(
+      final String queryName,
+      final String format,
+      final List<String> headers,
+      final List<List<String>> rows,
+      final String recipientEmail) {
+    return exportService.exportAndOptionallyNotify(
+        queryName, format, headers, rows, recipientEmail);
   }
 }
