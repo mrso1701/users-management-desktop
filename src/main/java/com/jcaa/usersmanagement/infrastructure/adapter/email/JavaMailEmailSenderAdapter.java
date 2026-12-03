@@ -7,8 +7,13 @@ import lombok.extern.java.Log;
 
 import javax.mail.*;
 import javax.mail.internet.InternetAddress;
+import javax.mail.internet.MimeBodyPart;
 import javax.mail.internet.MimeMessage;
+import javax.mail.internet.MimeMultipart;
+
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.file.Path;
 import java.util.Properties;
 import java.util.logging.Level;
 
@@ -45,7 +50,48 @@ public final class JavaMailEmailSenderAdapter implements EmailSenderPort {
     }
   }
 
+  @Override
+  public void sendWithAttachment(
+      final EmailDestinationModel destination, final Path attachmentPath) {
+    try {
+      final MimeMessage message = buildMessageWithAttachment(destination, attachmentPath);
+      Transport.send(message);
+      log.log(Level.INFO, SENDER_EMAIL_LOG, destination.getDestinationEmail());
+    } catch (final MessagingException | IOException exception) {
+      throw EmailSenderException.becauseSmtpFailed(
+          destination.getDestinationEmail(), exception.getMessage());
+    }
+  }
+
   private MimeMessage buildMessage(final EmailDestinationModel destination)
+      throws MessagingException, UnsupportedEncodingException {
+    final MimeMessage message = createBaseMessage(destination);
+    message.setContent(destination.getBody(), CONTENT_TYPE_HTML);
+    return message;
+  }
+
+  private MimeMessage buildMessageWithAttachment(
+      final EmailDestinationModel destination, final Path attachmentPath)
+      throws MessagingException, IOException {
+    final MimeMessage message = createBaseMessage(destination);
+
+    final MimeBodyPart htmlBodyPart = new MimeBodyPart();
+    htmlBodyPart.setContent(destination.getBody(), CONTENT_TYPE_HTML);
+
+    final Multipart multipart = new MimeMultipart();
+    multipart.addBodyPart(htmlBodyPart);
+
+    if (attachmentPath != null) {
+      final MimeBodyPart attachmentPart = new MimeBodyPart();
+      attachmentPart.attachFile(attachmentPath.toFile());
+      multipart.addBodyPart(attachmentPart);
+    }
+
+    message.setContent(multipart);
+    return message;
+  }
+
+  private MimeMessage createBaseMessage(final EmailDestinationModel destination)
       throws MessagingException, UnsupportedEncodingException {
     final MimeMessage message = new MimeMessage(mailSession);
     message.setFrom(new InternetAddress(fromAddress, fromName, CHARSET_UTF8));
@@ -54,7 +100,6 @@ public final class JavaMailEmailSenderAdapter implements EmailSenderPort {
         new InternetAddress(
             destination.getDestinationEmail(), destination.getDestinationName(), CHARSET_UTF8));
     message.setSubject(destination.getSubject(), CHARSET_UTF8);
-    message.setContent(destination.getBody(), CONTENT_TYPE_HTML);
     return message;
   }
 

@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import com.jcaa.usersmanagement.application.port.out.EmailSenderPort;
 import com.jcaa.usersmanagement.application.port.out.ReportExportStrategyPort;
-import com.jcaa.usersmanagement.domain.exception.EmailSenderException;
 import com.jcaa.usersmanagement.domain.model.EmailDestinationModel;
 
 import java.nio.file.Path;
@@ -24,13 +24,13 @@ public final class ReportExportAndNotifyService {
         public ReportExportAndNotifyService(
                         final List<ReportExportStrategyPort> strategies,
                         final EmailSenderPort emailSenderPort,
-                        final java.nio.file.Path outputDirectory) {
+                        final Path outputDirectory) {
                 Objects.requireNonNull(strategies, "strategies must not be null");
                 this.emailSenderPort = Objects.requireNonNull(emailSenderPort, "emailSenderPort must not be null");
                 this.outputDirectory = Objects.requireNonNull(outputDirectory, "outputDirectory must not be null");
                 this.strategiesByFormat = strategies.stream()
                                 .collect(
-                                                java.util.stream.Collectors.toUnmodifiableMap(
+                                                Collectors.toUnmodifiableMap(
                                                                 s -> s.formatName().toUpperCase(Locale.ROOT), s -> s));
         }
 
@@ -63,18 +63,22 @@ public final class ReportExportAndNotifyService {
                 try {
                         final String subject = "Reporte Generado CEA 29: " + queryName + " [" + strategy.formatName()
                                         + "]";
-                        final String body = buildNotificationBody(queryName, generatedAt, strategy.formatName(),
-                                        recordCount);
-                        final EmailDestinationModel destination = new EmailDestinationModel(recipientEmail.trim(),
-                                        "Destinatario Reporte CEA 29", subject, body);
-                        emailSenderPort.send(destination);
+                        final String body = buildNotificationBody(
+                                        queryName,
+                                        generatedAt,
+                                        strategy.formatName(),
+                                        recordCount,
+                                        exportedFile.getFileName().toString());
+                        final EmailDestinationModel destination = new EmailDestinationModel(
+                                        recipientEmail.trim(), "Destinatario Reporte CEA 29", subject, body);
+                        emailSenderPort.sendWithAttachment(destination, exportedFile);
                         return new ExportExecutionResult(
                                         exportedFile,
                                         strategy.formatName(),
                                         recordCount,
                                         generatedAt,
                                         true,
-                                        "Correo enviado exitosamente a " + recipientEmail.trim());
+                                        "Correo con reporte adjunto enviado exitosamente a " + recipientEmail.trim());
                 } catch (final RuntimeException ex) {
                         return new ExportExecutionResult(
                                         exportedFile,
@@ -90,16 +94,18 @@ public final class ReportExportAndNotifyService {
                         final String queryName,
                         final LocalDateTime generatedAt,
                         final String format,
-                        final int recordCount) {
+                        final int recordCount,
+                        final String fileName) {
                 return """
                                 <html>
                                   <body style="font-family: Arial, sans-serif; color: #222;">
                                     <h2>Notificación de Generación de Reporte — Concesionario CEA 29</h2>
-                                    <p>Se ha generado un nuevo reporte desde el sistema de consola:</p>
+                                    <p>Se ha generado un nuevo reporte desde el sistema de consola (adjunto a este correo):</p>
                                     <ul>
                                       <li><strong>Consulta:</strong> %s</li>
                                       <li><strong>Fecha y hora:</strong> %s</li>
                                       <li><strong>Formato:</strong> %s</li>
+                                      <li><strong>Archivo adjunto:</strong> %s</li>
                                       <li><strong>Cantidad de registros:</strong> %d</li>
                                     </ul>
                                     <p style="font-size: 12px; color: #666;">
@@ -108,7 +114,9 @@ public final class ReportExportAndNotifyService {
                                   </body>
                                 </html>
                                 """
-                                .formatted(queryName, generatedAt.format(TIMESTAMP_FORMAT), format, recordCount);
+                                .formatted(
+                                                queryName, generatedAt.format(TIMESTAMP_FORMAT), format, fileName,
+                                                recordCount);
         }
 
         public record ExportExecutionResult(
